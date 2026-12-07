@@ -418,6 +418,9 @@ public class OnHeapGraphIndex implements MutableGraphIndex {
 
         @Override
         public NodesIterator getNeighborsIterator(int level, int node) {
+            if (allMutationsCompleted) {
+                return OnHeapGraphIndex.this.getNeighborsIterator(level, node);
+            }
             NodesIterator it = OnHeapGraphIndex.this.getNeighborsIterator(level, node);
 
             return new NodesIterator() {

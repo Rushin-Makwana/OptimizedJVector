@@ -385,8 +385,10 @@ class PanamaVectorUtilSupport implements VectorUtilSupport {
     }
 
     float squareDistancePreferred(VectorFloat<?> v1, int offset1, VectorFloat<?> v2, int offset2) {
-        var a = fromVectorFloat(FloatVector.SPECIES_PREFERRED, v1, offset1);
-        var b = fromVectorFloat(FloatVector.SPECIES_PREFERRED, v2, offset2);
+        float[] aArr = ((ArrayVectorFloat) v1).get();
+        float[] bArr = ((ArrayVectorFloat) v2).get();
+        var a = FloatVector.fromArray(FloatVector.SPECIES_PREFERRED, aArr, offset1);
+        var b = FloatVector.fromArray(FloatVector.SPECIES_PREFERRED, bArr, offset2);
         var diff = a.sub(b);
         return diff.mul(diff).reduceLanes(VectorOperators.ADD);
     }
@@ -494,30 +496,27 @@ class PanamaVectorUtilSupport implements VectorUtilSupport {
     }
 
     float squareDistancePreferred(VectorFloat<?> v1, int v1offset, VectorFloat<?> v2, int v2offset, int length) {
-
         if (length == FloatVector.SPECIES_PREFERRED.length())
             return squareDistancePreferred(v1, v1offset, v2, v2offset);
-
+        // 1. Hoist array extraction out of the loop
+        float[] aArr = ((ArrayVectorFloat) v1).get();
+        float[] bArr = ((ArrayVectorFloat) v2).get();
         final int vectorizedLength = FloatVector.SPECIES_PREFERRED.loopBound(length);
         FloatVector sum = FloatVector.zero(FloatVector.SPECIES_PREFERRED);
-
         int i = 0;
-        // Process the vectorized part
+        // Process the vectorized part (direct Panama vector loads from primitive arrays)
         for (; i < vectorizedLength; i += FloatVector.SPECIES_PREFERRED.length()) {
-            FloatVector a = fromVectorFloat(FloatVector.SPECIES_PREFERRED, v1, v1offset + i);
-            FloatVector b = fromVectorFloat(FloatVector.SPECIES_PREFERRED, v2, v2offset + i);
+            FloatVector a = FloatVector.fromArray(FloatVector.SPECIES_PREFERRED, aArr, v1offset + i);
+            FloatVector b = FloatVector.fromArray(FloatVector.SPECIES_PREFERRED, bArr, v2offset + i);
             var diff = a.sub(b);
             sum = diff.fma(diff, sum);
         }
-
         float res = sum.reduceLanes(VectorOperators.ADD);
-
-        // Process the tail
+        // Process the tail (direct array indexing, avoiding virtual v.get() calls)
         for (; i < length; ++i) {
-            var diff = v1.get(v1offset + i) - v2.get(v2offset + i);
+            var diff = aArr[v1offset + i] - bArr[v2offset + i];
             res += diff * diff;
         }
-
         return res;
     }
 

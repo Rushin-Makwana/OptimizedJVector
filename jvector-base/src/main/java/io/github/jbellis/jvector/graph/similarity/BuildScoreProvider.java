@@ -155,7 +155,7 @@ public interface BuildScoreProvider {
                 var v = vectors.get().getVector(node1);
                 var vc = vectorsCopy.get();
                 // don't use ESF.reranker, we need thread safety here
-                return (ScoreFunction.ExactScoreFunction) node2 -> similarityFunction.compare(v, vc.getVector(node2));
+                return new ExactDiversityScoreFunction(v, vc, similarityFunction);
             }
         };
     }
@@ -255,5 +255,22 @@ public interface BuildScoreProvider {
                 };
             }
         };
+    }
+
+    static class ExactDiversityScoreFunction implements ScoreFunction.ExactScoreFunction {
+        private final VectorFloat<?> v;
+        private final RandomAccessVectorValues vc;
+        private final VectorSimilarityFunction similarityFunction;
+
+        ExactDiversityScoreFunction(VectorFloat<?> v, RandomAccessVectorValues vc, VectorSimilarityFunction similarityFunction) {
+            this.v = v;
+            this.vc = vc;
+            this.similarityFunction = similarityFunction;
+        }
+
+        @Override
+        public float similarityTo(int node2) {
+            return similarityFunction.compare(v, vc.getVector(node2));
+        }
     }
 }

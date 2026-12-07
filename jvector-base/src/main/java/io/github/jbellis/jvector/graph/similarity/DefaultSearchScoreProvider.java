@@ -69,14 +69,24 @@ public final class DefaultSearchScoreProvider implements SearchScoreProvider {
      * e.g. during construction.
      */
     public static DefaultSearchScoreProvider exact(VectorFloat<?> v, VectorSimilarityFunction vsf, RandomAccessVectorValues ravv) {
-        // don't use ESF.reranker, we need thread safety here
-        var sf = new ScoreFunction.ExactScoreFunction() {
-            @Override
-            public float similarityTo(int node2) {
-                return vsf.compare(v, ravv.getVector(node2));
-            }
-        };
-        return new DefaultSearchScoreProvider(sf);
+        return new DefaultSearchScoreProvider(new ExactSearchScoreFunction(v, vsf, ravv));
+    }
+
+    public static class ExactSearchScoreFunction implements ScoreFunction.ExactScoreFunction {
+        private final VectorFloat<?> v;
+        private final VectorSimilarityFunction vsf;
+        private final RandomAccessVectorValues ravv;
+
+        public ExactSearchScoreFunction(VectorFloat<?> v, VectorSimilarityFunction vsf, RandomAccessVectorValues ravv) {
+            this.v = v;
+            this.vsf = vsf;
+            this.ravv = ravv;
+        }
+
+        @Override
+        public float similarityTo(int node2) {
+            return vsf.compare(v, ravv.getVector(node2));
+        }
     }
 
     /**
